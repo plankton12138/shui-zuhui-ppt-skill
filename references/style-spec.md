@@ -1,199 +1,126 @@
 # 版式规范与 deck.json 字段说明
 
-`build_deck.py` 只认这一份规范。想改版式就改脚本里的常量，不要靠 PPT 里手调。
+`scripts/build_deck.py` 统一支持**单语（纯中文 / 纯英文）**与**中英双语**两种输入，并默认保持清爽留白与对齐约束。
 
 ## 画布与网格
 
 | 项 | 值 |
 |----|-----|
 | 画布 | 16:9，13.333 × 7.5 in（EMU 12192000 × 6858000） |
-| 左外边距 | 0.70 in |
-| 右外边距 | 0.50 in（正文最大宽度 12.13 in） |
-| 标题基线区 | top 0.38 in，高 0.92 in |
-| 正文区 | top 1.50 in → bottom 7.22 in（可用高 5.72 in） |
-| 图版区 | left 0.28 in，宽 8.20 in 起步（`figure` 类型，可被图拉满） |
-| 图侧文字 | 宽 4.15 in 起步，条目间距自动拉开展到图的下沿 |
+| 左外边距 | 0.70 in（图版左边界 0.30 in） |
+| 右外边距 | 0.50 in（纯文本正文最大宽度 12.13 in） |
+| 标题基线区 | 单语：top 0.38 in；双语：中文 top 0.32 in + 英文副标题紧随其下 |
+| 正文区 | top 1.48 in → bottom 6.92 in（可用高 5.44 in，**底边距 ≥ 0.58 in**） |
+| 图版区（`figure`） | 默认图宽 7.30 in + 间距 0.28 in + 侧栏 5.00 in（可按图比例微调） |
 
-## 字号
+## 字体、颜色与对齐策略
 
-| 用途 | 字号 | 说明 |
-|------|------|------|
-| 封面主标题 | 38pt | 长标题自动按比例缩，但不小于 28 |
-| 页标题 | 40pt | 超过一行宽自动降到 38/36/…/26，保证单行 |
-| 导语（`lead`） | 30–34pt | 一页最多一句，用于把听众拽进这一页 |
-| 正文 | 32pt | 首选。装不下才 28/26/…；条目少时保持大字号，用间距铺满，不改回小字硬塞 |
-| 图侧/栏内文字 | 20–22pt | 图占地方时再让步，但先拉开展距，不先缩字号 |
-| 图注 | 11pt，灰 `#595959` | 居中，紧贴图片下沿 0.04 in |
-| 下限 | 14pt | 低于 14 说明该删字或拆页，不该继续缩 |
+- **字体**：中英文统一 `等线`（`style_run()` 同时写入 `a:latin` 与 `a:ea`，保证中英混排字重与间距一致）。
+- **颜色**：
+  - `BLACK #000000`：标题、中文/单语正文主行
+  - `DARK_GREY #4A4A4A`：双语模式英文附行、封面英文副标题
+  - `GREY #595959`：双语标题下方英文副标题、图注、作者栏
+  - `RED #FF0000`：默认强调色（`<r>`/`<rb>`，每页建议 ≤ 3 处）
+  - `BLUE #0070C0`：可选第二强调色（`<b>`/`<bb>`，全篇强调色不超过两种）
+- **抗拉伸垂直居中**：不再用 `160 pt` 巨额段距把两三条短句强行拉到底边。`points`、`figure`、`figure_stack` 正文采用自然段距（11–22 pt）+ `MSO_ANCHOR.MIDDLE` 垂直居中，上下留白均衡，同时严守 `BODY_BOTTOM = 6.92 in` 的底边距。
+- **图注定位**：全部紧贴图片**实际渲染矩形**下沿 `rect[1] + rect[3] + 0.04 in`（包括 `figure_stack` 与 `figure_pair`），不漂移到槽位底或页底。
+- **多栏对齐（`columns`）**：表头（`head`）、栏目正文（`lines`）、红色判词（`tail`）与底栏总结（`footer`）划分为 4 个固定水平带，保证三栏的红字 `缺陷 / Flaw:` 在同一水平线上对齐。
 
-`fit_size()` 会按"字宽估算 → 行数 → 行高"逐级试字号，装得下就用最大的。随后 `apply_fill()` 把多出来的垂直空间先拉行距（上限 1.85），再把剩余空间分到条目间距，直到最后一条落在正文区下沿，让最后一条落在正文区下沿附近。它只是估算，**交付前必须渲图肉眼确认**。
+## 字号参考
 
-满版面是排版规则，不是文案规则：不要为了铺满而加条目或把句子写长。信息仍然是每页一个主张、最多 3 条支撑。
-
-## 颜色
-
-基调是白底黑字，强调色克制。默认只用前两种；`BLUE` 是可选的第二强调色，确实需要区分两类同类信息（如"缺陷 vs 优势""本文 vs 对照"）时才用。黑灰之外**全篇不超过两种强调色**：
-
-```
-BLACK #000000   正文、标题
-RED   #FF0000   默认强调色（缺陷、机制、关键数字，每页合计 ≤ 3 处）
-BLUE  #0070C0   可选第二强调色（与红区分的同类强调），行内标记 <b>/<bb>
-GREY  #595959   图注
-```
-
-## 字体
-
-中文 `等线`，西文 `等线`（同族，保证中英混排字重一致）。
-`style_run()` 同时写 `a:latin` 和 `a:ea`，否则中文会掉回主题字体。
-
-## 项目符号
-
-`•` + 悬挂缩进 26pt（`marL=26pt, indent=-26pt`）。导语与正文用同一个缩进量，
-否则两段圆点不在一条竖线上——这是最容易露怯的细节。
+| 元素 | 单语模式 | 中英双语模式（中文 / 英文附行） |
+|---|---|---|
+| 封面主标题 | 36–38 pt | 36 pt |
+| 封面副题 | 24–26 pt | 中文 24 pt + 英文 15.5 pt（`#4A4A4A`） |
+| 页标题 | 38 pt（超宽自动缩至 ≥26 pt 单行） | 中文 34→26 pt + 英文 16→13 pt（`#595959`） |
+| `points` 正文 | 26–30 pt（`lead` 30–32 pt） | 24 pt / 16 pt（超长自动等比缩） |
+| `figure` / `figure_stack` 侧栏 | 20–24 pt | 18.5–19.5 pt / 13–13.5 pt |
+| `figure_pair` 下方要点 | 19–22 pt | 17.5 pt / 12.5 pt |
+| `columns` 栏目正文 | 16–18 pt | 15.5 pt / 11.5 pt |
+| `two_col` 双栏正文 | 19–22 pt | 18.5 pt / 13 pt |
+| 图注 | 10.5–11 pt（`#595959`） | 10.5 pt（`#595959`） |
 
 ---
 
-## deck.json 结构
+## deck.json 统一结构（单语与双语通用）
 
-顶层：
-
-```json
-{
-  "title_en": "论文英文全名（封面用《》包住）",
-  "title_zh": "中文副题：点明研究对象与核心结论，用具体名词，可带冒号补充；不写对仗口号、不写空评价",
-  "venue": "arXiv:2411.16697 [cs.DC] · 2024.11",
-  "authors": "第一作者 等 · 单位（可选，14pt 灰）",
-  "slides": [ ... ]
-}
-```
-
-`slides[]` 支持 6 种 `type`。
-
-### 1. `cover`
-
-无字段，直接取顶层的 `title_en` / `title_zh` / `venue` / `authors`。
-版面：venue 右上角 16pt；标题在上半页居中 38pt，占满较宽的垂直区；中文副题居中 26pt；作者靠近页底 16pt 灰。元素上下拉开，不要挤在画面中部留下大块天地留白。
-
-### 2. `points` — 纯文字页（背景、方法要点）
+任一文本字段（`title`、`lead`、`bullets[]`、`columns[].head/lines/tail`、`footer`、`two_col.left/right.head/bullets`）均支持两种写法：
+- **单语写法**（纯中文或纯英文）：直接写字符串 `"……"`
+- **双语写法**：写对象 `{"zh": "……", "en": "……"}`（其中中文带 `•` 圆点，英文不带圆点且悬挂对齐到中文正文左边缘）
 
 ```json
 {
-  "type": "points",
-  "title": "研究背景",
-  "lead": "从云到端：<r>计算连续体</r>（Computing Continuum）",
-  "lead_size": 32,
-  "size": 23,
-  "bullets": ["**背景**：……", "**目标**：……<r>按 SLO 选资源</r>"]
+  "title_en": "Paper Full English Title",
+  "title_zh": "中文副题（纯英文模式可省略）",
+  "subtitle_en": "Optional concise English subtitle for bilingual/EN cover",
+  "venue": "WACV 2024 · arXiv:2303.14535v3 [cs.CV]",
+  "authors": "First Author et al. · Affiliation",
+  "slides": [
+    { "type": "cover" },
+    {
+      "type": "points",
+      "title": { "zh": "实验设置：三大工业基准与指标", "en": "Experimental Setup: 3 Benchmarks & Metrics" },
+      "size": 23,
+      "bullets": [
+        { "zh": "**基准**：MAD(15)、VisA(12)、<r>LOCO(5)</r>", "en": "**3 Benchmarks**: MVTec AD (15), VisA (12), <r>MVTec LOCO</r> (5)" }
+      ]
+    },
+    {
+      "type": "columns",
+      "title": "研究现状：三类现有路线对比",
+      "columns": [
+        {
+          "head": { "zh": "路线 A", "en": "Route A" },
+          "lines": [{ "zh": "代表：……", "en": "e.g., ……" }],
+          "tail": { "zh": "缺陷：……", "en": "Flaw: ……" }
+        }
+      ],
+      "footer": { "zh": "**共同局限**：……", "en": "**Common Limitation**: ……" }
+    },
+    {
+      "type": "figure",
+      "title": "研究方法（一）：整体双分支协同框架",
+      "image": "custom_figs/diag_overall_pipeline.png",
+      "side": "right",
+      "img_w": 7.35,
+      "text_w": 4.95,
+      "caption": "图解：双分支架构 | Dual-branch architecture",
+      "bullets": ["……"]
+    },
+    {
+      "type": "figure_stack",
+      "title": "研究方法（三）：难特征损失",
+      "img_w": 7.35,
+      "text_w": 4.90,
+      "images": [
+        { "path": "custom_figs/diag_hard_loss.png", "caption": "图解：公式与尾部分布 | Formula & tail mining" },
+        { "path": "figs/fig4.png", "caption": "Fig. 4  训练掩码 | Training loss masks" }
+      ],
+      "bullets": ["……"]
+    },
+    {
+      "type": "figure_pair",
+      "title": "实验结果（一）：精度与毫秒级延迟双最优",
+      "images": [
+        { "path": "figs/fig1.png", "caption": "Fig. 1  AU-ROC vs. 延迟 | AU-ROC vs. latency" },
+        { "path": "figs/table1.png", "caption": "Table 1  主结果对比 | Overall comparison" }
+      ],
+      "bullets": ["……"]
+    },
+    {
+      "type": "two_col",
+      "title": "结论与局限",
+      "left": { "head": { "zh": "核心结论", "en": "Key Conclusions" }, "bullets": ["……"] },
+      "right": { "head": { "zh": "局限与边界", "en": "Limitations & Scope" }, "bullets": ["……"] }
+    }
+  ]
 }
 ```
 
-- `lead`：可选。放在正文上方的一句大字，带圆点，与正文左对齐。
-- `size`：可选，正文字号上限（脚本只会往下缩，不会往上顶）。
-- `bullets`：2–3 条为宜（不含 `lead`），单条控制在 28 字以内。条目会自动拉开展距铺满正文区。
+## 行内标记与命令行
 
-### 3. `columns` — 多栏对照（研究现状）
-
-```json
-{
-  "type": "columns",
-  "title": "研究现状",
-  "size": 18,
-  "columns": [
-    {"head": "云侧资源管理器", "lines": ["Xioadi 等[6]：……"], "tail": "缺陷：……"}
-  ],
-  "footer": "**共同局限**：……<r>异构平台的优势用不上</r>",
-  "footer_size": 21
-}
-```
-
-- 栏数 2–3，等宽自动分配（3 栏每栏 3.57 in）。
-- `tail`：该栏的判词，默认整段染红（tail 里若已有行内标记则尊重标记，不再强制染色），前面自动留 10pt 间距。
-- `footer`：横贯全页的一句总结，钉在正文区下沿；各栏条目在 footer 上方自动拉开展距铺满。
-- 三栏时正文 17–18pt 是常态，**不要**为了放大字号删掉代表工作。
-
-### 4. `figure` — 一张图 + 侧栏文字（架构图、宽表）
-
-```json
-{
-  "type": "figure",
-  "title": "研究方法（一）：总体架构",
-  "image": "figs/fig1_arch.png",
-  "side": "right",
-  "img_w": 8.35,
-  "text_w": 3.95,
-  "size": 19,
-  "caption": "Fig. 1  架构设计（原论文）",
-  "bullets": ["**定位**：……"]
-}
-```
-
-- `side`：文字在图的哪一侧（图在另一侧）。
-- 图片等比缩放并居中放进图版区；图注贴在图的实际下沿，不贴页底。
-- 侧栏文字 2–3 条，每条 28 字以内；条目间距拉开展到与图下沿齐平。
-
-### 5. `figure_stack` — 两张图上下叠放 + 侧栏文字
-
-```json
-{
-  "type": "figure_stack",
-  "img_w": 7.55,
-  "text_w": 4.15,
-  "size": 18,
-  "images": [{"path": "figs/fig2.png", "caption": "Fig. 2  ……"}, {"path": "figs/fig4.png", "caption": "Fig. 4  ……"}],
-  "bullets": ["……"]
-}
-```
-
-用于"主结果 + 资源开销"这类同一 scenario 的两张图。两张图共享左栏宽度，纵向均分。
-
-### 6. `figure_pair` — 两张图并排 + 下方文字
-
-```json
-{
-  "type": "figure_pair",
-  "img_h": 2.95,
-  "size": 21,
-  "images": [{"path": "figs/fig5.png", "caption": "……"}, {"path": "figs/fig6.png", "caption": "……"}],
-  "bullets": ["……"]
-}
-```
-
-未指定 `img_h` 时，脚本先给下方 2–3 条文字留够高度，把剩余垂直空间全部给图，避免图小、字少、中间空一截。下方文字铺满剩余区域。
-
-### 7. `two_col` — 结论与不足
-
-```json
-{
-  "type": "two_col",
-  "title": "结论与不足",
-  "size": 19,
-  "left": {"head": "结论", "bullets": ["……"]},
-  "right": {"head": "不足", "bullets": ["……"]}
-}
-```
-
-左 3 条结论、右 3–4 条不足。两栏分别挑字号，并把条目间距拉开展到正文区下沿。
-
----
-
-## 行内标记
-
-| 写法 | 效果 | 用在哪 |
-|------|------|--------|
-| `**文本**` | 加粗黑 | 条目前的小标签（`**背景**：`）、术语 |
-| `<r>文本</r>` | 红 | 缺陷、机制、关键数字（默认强调色） |
-| `<rb>文本</rb>` | 红 + 粗 | 需要同时强调的极少数情况 |
-| `<b>文本</b>` | 蓝 | 第二强调色：与红区分的同类信息（如优势、对照项），可选用 |
-| `<bb>文本</bb>` | 蓝 + 粗 | 同上，需要加粗时 |
-
-一段文字里可以有多个标记，但**同一句不要强调两次以上**；每页红+蓝合计不超过 3 处。
-
-## 排版禁忌
-
-1. 标题折行（会压到正文区）——脚本会缩字号，仍折行就改短标题
-2. 图注飘在页底而图在上方——`figure` 类型已修正，新增类型要照做
-3. 图里带页眉/英文原图注——裁图阶段解决，别指望排版补救
-4. 一页三种以上字号层级
-5. 用 `size` 硬顶大字号导致溢出——`fit_size` 会救，但救出来的是 14pt，等于没救
-6. 上半页有字、下半页大块空白——说明 `apply_fill` 没生效，或把文字框高度写死了；正文区必须铺到下沿附近
-7. 为了填空白而加条目、把句子写长——密度靠少写，满版靠排版
+- 行内标记：`**加粗**`、`<r>红字</r>`、`<rb>红字加粗</rb>`、`<b>蓝字</b>`、`<bb>蓝字加粗</bb>`（同一句内不要过度染色，每页强调概念 ≤ 3 处）。
+- 构建与嵌入备注：
+  - `python scripts/build_deck.py deck.json --lint-only`
+  - `python scripts/build_deck.py 讲稿.md --lint-only`
+  - `python scripts/build_deck.py deck.json -o out.pptx --notes 讲稿.md --report`
